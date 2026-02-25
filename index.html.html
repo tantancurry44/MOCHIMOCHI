@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>ロス管理 — もちもち</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#f7f5f0;--surface:#fff;--border:#e2ddd4;
+  --text:#1c1a16;--muted:#9a9282;--accent:#c8a84b;--accent-bg:#fdf6e3;
+  --font:'Noto Sans JP',sans-serif;--mono:'DM Mono',monospace;
+  --matcha:#4a7c59;--choco:#6b3a2a;--ichigo:#c0394b;
+  --eat:#3a7ac0;--waste:#c05030;--dough:#7a5c2a;
+  --radius:12px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;}
+
+/* ─ MODE SWITCHER (top bar) ─ */
+.mode-bar{background:var(--text);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;position:sticky;top:0;z-index:100;}
+.mode-bar-title{font-size:.95rem;font-weight:900;letter-spacing:-.01em;}
+.mode-bar-title span{color:var(--accent);}
+.mode-toggle{display:flex;gap:4px;background:#ffffff22;border-radius:8px;padding:3px;}
+.mode-btn{padding:6px 14px;border-radius:6px;font-size:.75rem;font-weight:700;cursor:pointer;border:none;background:transparent;color:#ffffffaa;font-family:var(--font);transition:all .15s;}
+.mode-btn.on{background:#fff;color:var(--text);}
+
+/* ─ MAIN WRAPPER ─ */
+.page{display:none;padding:16px;}
+.page.on{display:block;}
+
+/* ─ MOBILE INPUT PAGE ─ */
+.mob-date-bar{display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:var(--radius);padding:12px 14px;margin-bottom:14px;border:1.5px solid var(--border);}
+.mob-date-bar label{font-size:.72rem;color:var(--muted);flex-shrink:0;}
+.mob-date-bar input[type=date]{flex:1;border:none;background:none;font-family:var(--mono);font-size:.95rem;font-weight:700;color:var(--text);outline:none;min-width:0;}
+
+/* section card */
+.mob-section{background:var(--surface);border-radius:var(--radius);margin-bottom:12px;overflow:hidden;border:1.5px solid var(--border);}
+.mob-section-hdr{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--border);}
+.mob-section-hdr .sec-icon{font-size:1.1rem;}
+.mob-section-hdr .sec-title{font-size:.88rem;font-weight:700;}
+.mob-section-hdr .sec-badge{font-size:.65rem;font-weight:700;padding:2px 8px;border-radius:4px;margin-left:auto;}
+.badge-eat{background:#3a7ac015;color:var(--eat);border:1px solid #3a7ac030;}
+.badge-waste{background:#c0503015;color:var(--waste);border:1px solid #c0503030;}
+.badge-dough{background:#7a5c2a15;color:var(--dough);border:1px solid #7a5c2a30;}
+
+/* stepper rows */
+.mob-item-row{display:flex;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border);}
+.mob-item-row:last-child{border-bottom:none;}
+.mob-item-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-right:10px;}
+.mob-item-label{font-size:.88rem;font-weight:700;flex:1;}
+.mob-item-unit{font-size:.7rem;color:var(--muted);margin-right:8px;}
+.mob-stepper{display:flex;align-items:center;gap:0;border:1.5px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg);}
+.mob-stepper button{width:40px;height:40px;border:none;background:none;font-size:1.2rem;font-weight:700;cursor:pointer;color:var(--text);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.mob-stepper button:active{background:var(--border);}
+.mob-stepper-val{min-width:44px;text-align:center;font-family:var(--mono);font-size:1rem;font-weight:700;color:var(--text);background:var(--surface);height:40px;border:none;border-left:1px solid var(--border);border-right:1px solid var(--border);outline:none;padding:0 4px;}
+
+/* gram stepper (larger values) */
+.mob-stepper-gram .mob-stepper-val{min-width:70px;font-size:.95rem;}
+.mob-gram-btns{display:flex;flex-wrap:wrap;gap:5px;padding:10px 14px;border-top:1px solid var(--border);}
+.gram-preset{background:var(--bg);border:1.5px solid var(--border);border-radius:7px;padding:6px 12px;font-size:.78rem;font-weight:700;cursor:pointer;color:var(--muted);}
+.gram-preset:active{background:var(--accent-bg);border-color:var(--accent);color:var(--text);}
+
+/* note */
+.mob-note{padding:10px 14px;border-top:1px solid var(--border);}
+.mob-note input{width:100%;border:1.5px solid var(--border);border-radius:8px;padding:9px 12px;font-family:var(--font);font-size:.85rem;color:var(--text);background:var(--bg);outline:none;}
+.mob-note input:focus{border-color:var(--accent);}
+
+/* save button */
+.mob-save-btn{width:100%;padding:16px;background:var(--text);color:#fff;border:none;border-radius:var(--radius);font-family:var(--font);font-size:1rem;font-weight:900;cursor:pointer;margin-bottom:14px;letter-spacing:.02em;}
+.mob-save-btn:active{opacity:.8;}
+.mob-save-btn.eat-mode{background:var(--eat);}
+.mob-save-btn.waste-mode{background:var(--waste);}
+.mob-save-btn.dough-mode{background:var(--dough);}
+
+/* toast */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--text);color:#fff;padding:10px 22px;border-radius:30px;font-size:.82rem;font-weight:700;opacity:0;transition:all .25s;pointer-events:none;z-index:9999;white-space:nowrap;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* recent log (mobile) */
+.mob-recent{background:var(--surface);border-radius:var(--radius);border:1.5px solid var(--border);margin-bottom:14px;overflow:hidden;}
+.mob-recent-hdr{padding:10px 14px;font-size:.72rem;font-family:var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+.mob-recent-hdr b{color:var(--text);font-size:.78rem;}
+.mob-log-row{display:flex;align-items:center;padding:9px 14px;border-bottom:1px solid var(--border);gap:8px;}
+.mob-log-row:last-child{border-bottom:none;}
+.mob-log-date{font-family:var(--mono);font-size:.75rem;font-weight:700;color:var(--muted);flex-shrink:0;min-width:36px;}
+.mob-log-chips{display:flex;flex-wrap:wrap;gap:4px;flex:1;}
+.mob-log-chip{font-size:.68rem;font-weight:700;padding:2px 7px;border-radius:4px;}
+.chip-eat{background:#3a7ac015;color:var(--eat);}
+.chip-waste{background:#c0503015;color:var(--waste);}
+.chip-dough{background:#7a5c2a15;color:var(--dough);}
+.mob-log-del{background:none;border:none;font-size:.8rem;color:#ccc;cursor:pointer;padding:4px;}
+.mob-log-del:active{color:#e06060;}
+
+/* ─ DESKTOP STATS PAGE ─ */
+.desk-wrap{max-width:1100px;margin:0 auto;}
+.hdr{border-bottom:2px solid var(--text);padding-bottom:14px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px;}
+.hdr h2{font-size:1.2rem;font-weight:900;letter-spacing:-.01em;}
+.hdr p{font-size:.72rem;color:var(--muted);font-family:var(--mono);}
+.alert-bar{background:#fff5e0;border:1.5px solid #f0c060;border-radius:8px;padding:10px 14px;font-size:.78rem;margin-bottom:16px;display:none;gap:8px;align-items:center;}
+.alert-bar.show{display:flex;}
+.tab-nav{display:flex;border-bottom:2px solid var(--border);margin-bottom:0;}
+.tab-btn{padding:10px 20px;font-size:.82rem;font-weight:700;cursor:pointer;background:none;border:none;color:var(--muted);font-family:var(--font);border-bottom:3px solid transparent;margin-bottom:-2px;transition:all .15s;}
+.tab-btn.on{color:var(--text);border-bottom-color:var(--text);}
+.tab-panel{display:none;padding-top:20px;}
+.tab-panel.on{display:block;}
+.kpi-block{margin-bottom:16px;}
+.kpi-section-label{font-size:.65rem;font-family:var(--mono);text-transform:uppercase;letter-spacing:.15em;margin-bottom:8px;padding:4px 10px;border-radius:4px;display:inline-block;font-weight:700;}
+.kpi-label-eat{background:#3a7ac018;color:var(--eat);}
+.kpi-label-waste{background:#c0503018;color:var(--waste);}
+.kpi-label-dough{background:#7a5c2a18;color:var(--dough);}
+.kpi-label-total{background:#1c1a1612;color:var(--text);}
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;}
+.kpi{background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:12px 14px;position:relative;overflow:hidden;}
+.kpi::before{content:'';position:absolute;top:0;left:0;width:4px;height:100%;background:var(--c);}
+.kpi-lbl{font-size:.63rem;color:var(--muted);margin-bottom:3px;font-family:var(--mono);}
+.kpi-val{font-size:1.5rem;font-weight:900;font-family:var(--mono);color:var(--c);line-height:1;}
+.kpi-sub{font-size:.63rem;color:var(--muted);margin-top:3px;}
+.kpi-trend{font-size:.7rem;font-weight:700;margin-top:5px;}
+.up{color:#b05050;} .dn{color:#4a9060;}
+.ctrl-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center;}
+.month-sel{display:flex;align-items:center;gap:8px;background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:6px 12px;font-size:.82rem;}
+.month-sel button{background:none;border:none;cursor:pointer;font-size:1rem;color:var(--muted);padding:0 4px;}
+.month-sel span{font-weight:700;font-family:var(--mono);min-width:80px;text-align:center;}
+.view-toggle{display:flex;gap:4px;}
+.vtbtn{padding:5px 14px;border-radius:6px;font-size:.72rem;font-weight:700;cursor:pointer;border:1.5px solid var(--border);background:var(--surface);color:var(--muted);font-family:var(--font);}
+.vtbtn.on{border-color:var(--text);color:var(--text);background:var(--accent-bg);}
+.charts-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+.charts-3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px;margin-bottom:20px;}
+.charts-dough{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:20px;}
+@media(max-width:800px){.charts-2,.charts-3,.charts-dough{grid-template-columns:1fr;}}
+@media(max-width:1100px) and (min-width:801px){.charts-3{grid-template-columns:1fr 1fr;}}
+.chart-card{background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:16px;}
+.chart-title{font-size:.7rem;font-family:var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:10px;}
+.chart-title strong{color:var(--text);display:block;font-size:.82rem;font-family:var(--font);text-transform:none;letter-spacing:0;margin-bottom:2px;}
+.ct-badge{display:inline-block;padding:1px 7px;border-radius:3px;font-size:.63rem;font-weight:700;vertical-align:middle;margin-left:4px;}
+.eat-badge{background:#3a7ac018;color:var(--eat);}
+.waste-badge{background:#c0503018;color:var(--waste);}
+.dough-badge{background:#7a5c2a18;color:var(--dough);}
+.table-wrap{overflow-x:auto;border-radius:10px;border:1.5px solid var(--border);margin-bottom:20px;}
+table{width:100%;border-collapse:collapse;min-width:700px;}
+thead th{background:var(--text);color:#fff;font-size:.63rem;font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;padding:8px 10px;text-align:left;white-space:nowrap;}
+thead th.r{text-align:right;}
+.th-eat{background:#2a5a9a;} .th-waste{background:#903820;} .th-total{background:#3a3530;} .th-dough{background:#5a3c10;}
+tbody tr{border-bottom:1px solid var(--border);}
+tbody tr:last-child{border-bottom:none;}
+tbody tr:hover{background:var(--accent-bg);}
+td{padding:7px 10px;font-size:.8rem;vertical-align:middle;}
+td.r{text-align:right;font-family:var(--mono);font-weight:600;}
+.del-btn{background:transparent;border:1px solid #ddd;border-radius:4px;padding:2px 7px;font-size:.7rem;color:#ccc;cursor:pointer;}
+.del-btn:hover{border-color:#e06060;color:#e06060;}
+.ratio-chip{display:inline-block;padding:1px 7px;border-radius:3px;font-size:.68rem;font-weight:700;}
+.ratio-good{background:#e8f5e8;color:#2a7030;}
+.ratio-warn{background:#fff0e0;color:#904010;}
+.ratio-bad{background:#fce8e8;color:#902020;}
+</style>
+</head>
+<body>
+
+<!-- ── Top Mode Bar ── -->
+<div class="mode-bar">
+  <div class="mode-bar-title">ロス管理 <span>もちもち</span></div>
+  <div class="mode-toggle">
+    <button class="mode-btn on" id="mbtn-input" onclick="setMode('input')">📱 入力</button>
+    <button class="mode-btn" id="mbtn-stats" onclick="setMode('stats')">📊 集計</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ════════════════════════════════
+     PAGE: 入力（モバイル最適化）
+════════════════════════════════ -->
+<div class="page on" id="page-input">
+  <div style="padding:16px;">
+
+    <!-- 日付 -->
+    <div class="mob-date-bar">
+      <label>📅 日付</label>
+      <input type="date" id="mob-date">
+    </div>
+
+    <!-- タブ: 餅 / 生地 -->
+    <div style="display:flex;gap:6px;margin-bottom:12px;">
+      <button class="mob-save-btn eat-mode" style="margin:0;flex:1;padding:10px;font-size:.82rem;border-radius:8px;" id="itab-mochi" onclick="setInputTab('mochi')">🍡 餅（個数）</button>
+      <button class="mob-save-btn" style="margin:0;flex:1;padding:10px;font-size:.82rem;border-radius:8px;background:var(--bg);color:var(--muted);border:1.5px solid var(--border);" id="itab-dough" onclick="setInputTab('dough')">🌾 生地（g）</button>
+    </div>
+
+    <!-- 餅 入力パネル -->
+    <div id="itab-panel-mochi">
+
+      <!-- 食べた -->
+      <div class="mob-section">
+        <div class="mob-section-hdr">
+          <span class="sec-icon">🍽</span>
+          <span class="sec-title">食べた餅</span>
+          <span class="sec-badge badge-eat">試食・まかない</span>
+        </div>
+        <div class="mob-item-row">
+          <div class="mob-item-dot" style="background:var(--matcha)"></div>
+          <span class="mob-item-label">🍵 抹茶</span>
+          <span class="mob-item-unit">個</span>
+          <div class="mob-stepper">
+            <button onclick="step('em',-1)">－</button>
+            <input class="mob-stepper-val" type="number" id="em" value="0" min="0" inputmode="numeric">
+            <button onclick="step('em',1)">＋</button>
+          </div>
+        </div>
+        <div class="mob-item-row">
+          <div class="mob-item-dot" style="background:var(--choco)"></div>
+          <span class="mob-item-label">🍫 チョコ</span>
+          <span class="mob-item-unit">個</span>
+          <div class="mob-stepper">
+            <button onclick="step('ec',-1)">－</button>
+            <input class="mob-stepper-val" type="number" id="ec" value="0" min="0" inputmode="numeric">
+            <button onclick="step('ec',1)">＋</button>
+          </div>
+        </div>
+        <div class="mob-item-row">
+          <div class="mob-item-dot" style="background:var(--ichigo)"></div>
+          <span class="mob-item-label">🍓 いちご</span>
+          <span class="mob-item-unit">個</span>
+          <div class="mob-stepper">
+            <button onclick="step('ei',-1)">－</button>
+            <input class="mob-stepper-val" type="number" id="ei" value="0" min="0" inputmode="numeric">
+            <button onclick="step('ei',1)">＋</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 捨てた -->
+      <div class="mob-section">
+        <div class="mob-section-hdr">
+          <span class="sec-icon">🗑</span>
+          <span class="sec-title">捨てた餅</span>
+          <span class="sec-badge badge-waste">廃棄</span>
+        </div>
+        <div class="mob-item-row">
+          <div class="mob-item-dot" style="background:var(--matcha)"></div>
+          <span class="mob-item-label">🍵 抹茶</span>
+          <span class="mob-item-unit">個</span>
+          <div class="mob-stepper">
+            <button onclick="step('wm',-1)">－</button>
+            <input class="mob-stepper-val" type="number" id="wm" value="0" min="0" inputmode="numeric">
+            <button onclick="step('wm',1)">＋</button>
+          </div>
+        </div>
+        <div class="mob-item-row">
+          <div class="mob-item-dot" style="background:var(--choco)"></div>
+          <span class="mob-item-label">🍫 チョコ</span>
+          <span class="mob-item-unit">個</span>
+          <div class="mob-stepper">
+            <button onclick="step('wc',-1)">－</button>
+            <input class="mob-stepper-val" type="number" id="wc" value="0" min="0" inputmode="numeric">
+            <button onclick="step('wc',1)">＋</button>
+          </div>
+        </div>
+        <div class="mob-item-row">
+          <div class="mob-item-dot" style="background:var(--ichigo)"></div>
+          <span class="mob-item-label">🍓 いちご</span>
+          <span class="mob-item-unit">個</span>
+          <div class="mob-stepper">
+            <button onclick="step('wi',-1)">－</button>
+            <input class="mob-stepper-val" type="number" id="wi" value="0" min="0" inputmode="numeric">
+            <button onclick="step('wi',1)">＋</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- メモ -->
+      <div class="mob-section" style="margin-bottom:12px;">
+        <div class="mob-note">
+          <input type="text" id="note-mochi" placeholder="📝 メモ（雨天 / 製造過多 など）" inputmode="text">
+        </div>
+      </div>
+
+      <button class="mob-save-btn" onclick="addMochi()">✅ 記録する</button>
+
+    </div><!-- /itab-panel-mochi -->
+
+    <!-- 生地 入力パネル -->
+    <div id="itab-panel-dough" style="display:none">
+
+      <div class="mob-section">
+        <div class="mob-section-hdr">
+          <span class="sec-icon">🌾</span>
+          <span class="sec-title">廃棄した生地</span>
+          <span class="sec-badge badge-dough">グラム入力</span>
+        </div>
+
+        <!-- 抹茶生地 -->
+        <div class="mob-item-row">
+          <div class="mob-item-dot" style="background:var(--matcha)"></div>
+          <span class="mob-item-label">🍵 抹茶生地</span>
+          <span class="mob-item-unit">g</span>
+          <div class="mob-stepper mob-stepper-gram">
+            <button onclick="stepG('dm',-50)">－</button>
+            <input class="mob-stepper-val" type="number" id="dm" value="0" min="0" step="10" inputmode="decimal">
+            <button onclick="stepG('dm',50)">＋</button>
+          </div>
+        </div>
+        <!-- 抹茶 プリセット -->
+        <div class="mob-gram-btns" id="gram-preset-dm">
+          <span style="font-size:.68rem;color:var(--muted);width:100%;margin-bottom:2px;">クイック追加：</span>
+          <button class="gram-preset" onclick="addGram('dm',50)">+50g</button>
+          <button class="gram-preset" onclick="addGram('dm',100)">+100g</button>
+          <button class="gram-preset" onclick="addGram('dm',200)">+200g</button>
+          <button class="gram-preset" onclick="addGram('dm',500)">+500g</button>
+          <button class="gram-preset" onclick="setGram('dm',0)" style="color:#e06060;border-color:#e0606030">リセット</button>
+        </div>
+
+        <!-- チョコ生地 -->
+        <div class="mob-item-row" style="border-top:1px solid var(--border)">
+          <div class="mob-item-dot" style="background:var(--choco)"></div>
+          <span class="mob-item-label">🍫 チョコ生地</span>
+          <span class="mob-item-unit">g</span>
+          <div class="mob-stepper mob-stepper-gram">
+            <button onclick="stepG('dc',-50)">－</button>
+            <input class="mob-stepper-val" type="number" id="dc" value="0" min="0" step="10" inputmode="decimal">
+            <button onclick="stepG('dc',50)">＋</button>
+          </div>
+        </div>
+        <!-- チョコ プリセット -->
+        <div class="mob-gram-btns">
+          <span style="font-size:.68rem;color:var(--muted);width:100%;margin-bottom:2px;">クイック追加：</span>
+          <button class="gram-preset" onclick="addGram('dc',50)">+50g</button>
+          <button class="gram-preset" onclick="addGram('dc',100)">+100g</button>
+          <button class="gram-preset" onclick="addGram('dc',200)">+200g</button>
+          <button class="gram-preset" onclick="addGram('dc',500)">+500g</button>
+          <button class="gram-preset" onclick="setGram('dc',0)" style="color:#e06060;border-color:#e0606030">リセット</button>
+        </div>
+      </div>
+
+      <!-- メモ -->
+      <div class="mob-section" style="margin-bottom:12px;">
+        <div class="mob-note">
+          <input type="text" id="note-dough" placeholder="📝 メモ（練り過ぎ / 品質不良 など）" inputmode="text">
+        </div>
+      </div>
+
+      <button class="mob-save-btn dough-mode" onclick="addDough()">✅ 記録する</button>
+
+    </div><!-- /itab-panel-dough -->
+
+    <!-- 直近の記録 -->
+    <div class="mob-recent" id="mob-recent-box">
+      <div class="mob-recent-hdr">
+        <span>最近の記録</span>
+        <b id="mob-recent-month">—</b>
+      </div>
+      <div id="mob-recent-list"></div>
+    </div>
+
+  </div>
+</div><!-- /page-input -->
+
+<!-- ════════════════════════════════
+     PAGE: 集計（グラフ・テーブル）
+════════════════════════════════ -->
+<div class="page" id="page-stats">
+  <div class="desk-wrap" style="padding:16px;">
+
+    <div class="hdr">
+      <div><h2>ロス<em style="color:var(--accent);font-style:normal">集計</em>ダッシュボード</h2><p>もちもち — 月次データ分析</p></div>
+      <div style="font-size:.72rem;color:var(--muted);font-family:var(--mono)" id="today-label"></div>
+    </div>
+
+    <div class="alert-bar" id="alertBar">⚠️ <span id="alertMsg"></span></div>
+
+    <div class="tab-nav">
+      <button class="tab-btn on" onclick="switchStatsTab('mochi')">🍡 餅（個数）</button>
+      <button class="tab-btn" onclick="switchStatsTab('dough')">🌾 生地廃棄（g）</button>
+    </div>
+
+    <!-- ── Stats: 餅 ── -->
+    <div class="tab-panel on" id="stats-mochi">
+      <div id="kpiRoot"></div>
+      <div class="ctrl-row">
+        <div class="month-sel">
+          <button onclick="changeMonth(-1,'mochi')">‹</button>
+          <span id="monthLabel-mochi">—</span>
+          <button onclick="changeMonth(1,'mochi')">›</button>
+        </div>
+        <div class="view-toggle">
+          <button class="vtbtn on" id="vt-chart-mochi" onclick="setView('chart','mochi')">グラフ</button>
+          <button class="vtbtn" id="vt-table-mochi" onclick="setView('table','mochi')">テーブル</button>
+        </div>
+      </div>
+      <div id="chartSection-mochi">
+        <div class="charts-2">
+          <div class="chart-card">
+            <div class="chart-title"><strong>食べた餅 日別推移 <span class="ct-badge eat-badge">🍽 試食・まかない</span></strong>単位：個</div>
+            <canvas id="chartEat" height="190"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title"><strong>捨てた餅 日別推移 <span class="ct-badge waste-badge">🗑 廃棄</span></strong>単位：個</div>
+            <canvas id="chartWaste" height="190"></canvas>
+          </div>
+        </div>
+        <div class="charts-3">
+          <div class="chart-card">
+            <div class="chart-title"><strong>食べた vs 捨てた 比較</strong>日別合計・折れ線</div>
+            <canvas id="chartCompare" height="210"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title"><strong>食べた 種別構成比</strong>今月累計</div>
+            <canvas id="chartPieEat" height="210"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title"><strong>捨てた 種別構成比</strong>今月累計</div>
+            <canvas id="chartPieWaste" height="210"></canvas>
+          </div>
+        </div>
+      </div>
+      <div id="tableSection-mochi" style="display:none">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th rowspan="2" style="vertical-align:middle">日付</th>
+                <th colspan="4" class="th-eat" style="text-align:center">🍽 食べた</th>
+                <th colspan="4" class="th-waste" style="text-align:center">🗑 捨てた</th>
+                <th colspan="2" class="th-total" style="text-align:center">集計</th>
+                <th rowspan="2" style="vertical-align:middle">メモ</th><th rowspan="2"></th>
+              </tr>
+              <tr>
+                <th class="th-eat r">抹茶</th><th class="th-eat r">チョコ</th><th class="th-eat r">いちご</th><th class="th-eat r">計</th>
+                <th class="th-waste r">抹茶</th><th class="th-waste r">チョコ</th><th class="th-waste r">いちご</th><th class="th-waste r">計</th>
+                <th class="th-total r">合計</th><th class="th-total">廃棄率</th>
+              </tr>
+            </thead>
+            <tbody id="recordBody-mochi"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Stats: 生地 ── -->
+    <div class="tab-panel" id="stats-dough">
+      <div id="kpiRoot-dough"></div>
+      <div class="ctrl-row">
+        <div class="month-sel">
+          <button onclick="changeMonth(-1,'dough')">‹</button>
+          <span id="monthLabel-dough">—</span>
+          <button onclick="changeMonth(1,'dough')">›</button>
+        </div>
+        <div class="view-toggle">
+          <button class="vtbtn on" id="vt-chart-dough" onclick="setView('chart','dough')">グラフ</button>
+          <button class="vtbtn" id="vt-table-dough" onclick="setView('table','dough')">テーブル</button>
+        </div>
+      </div>
+      <div id="chartSection-dough">
+        <div class="charts-dough">
+          <div class="chart-card">
+            <div class="chart-title"><strong>生地廃棄量 日別推移 <span class="ct-badge dough-badge">🌾 抹茶・チョコ生地</span></strong>単位：g</div>
+            <canvas id="chartDoughLine" height="220"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title"><strong>生地廃棄 種別構成比</strong>今月累計</div>
+            <canvas id="chartDoughPie" height="220"></canvas>
+          </div>
+        </div>
+      </div>
+      <div id="tableSection-dough" style="display:none">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>日付</th>
+                <th class="th-dough r">🍵 抹茶生地 (g)</th>
+                <th class="th-dough r">🍫 チョコ生地 (g)</th>
+                <th class="th-dough r">合計 (g)</th>
+                <th class="th-dough">バー</th>
+                <th>メモ</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="recordBody-dough"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div><!-- /page-stats -->
+
+<script>
+const TODAY=new Date();
+let mochiYear=TODAY.getFullYear(),mochiMonth=TODAY.getMonth()+1;
+let doughYear=TODAY.getFullYear(),doughMonth=TODAY.getMonth()+1;
+document.getElementById('today-label').textContent=`${mochiYear}.${String(mochiMonth).padStart(2,'0')}`;
+
+const COLORS={matcha:'#4a7c59',choco:'#6b3a2a',ichigo:'#c0394b'};
+const EAT_COLOR='#3a7ac0',WASTE_COLOR='#c05030',DOUGH_COLOR='#7a5c2a';
+let charts={};
+
+/* ── Data ── */
+let mochiRec=[
+  {id:1,date:'2026-02-01',em:2,ec:1,ei:3,wm:3,wc:2,wi:5,note:''},
+  {id:2,date:'2026-02-02',em:1,ec:2,ei:1,wm:1,wc:4,wi:2,note:'雨天'},
+  {id:3,date:'2026-02-03',em:3,ec:0,ei:2,wm:5,wc:1,wi:3,note:''},
+  {id:4,date:'2026-02-04',em:1,ec:2,ei:1,wm:2,wc:3,wi:6,note:'製造過多'},
+  {id:5,date:'2026-02-05',em:2,ec:1,ei:3,wm:4,wc:2,wi:2,note:''},
+  {id:6,date:'2026-02-06',em:0,ec:3,ei:1,wm:0,wc:5,wi:4,note:'チョコ人気低'},
+  {id:7,date:'2026-02-07',em:2,ec:1,ei:2,wm:3,wc:1,wi:3,note:''},
+  {id:8,date:'2026-02-08',em:3,ec:2,ei:1,wm:6,wc:3,wi:2,note:''},
+  {id:9,date:'2026-02-09',em:1,ec:1,ei:2,wm:2,wc:2,wi:5,note:''},
+  {id:10,date:'2026-02-10',em:2,ec:0,ei:1,wm:1,wc:0,wi:3,note:''},
+  {id:11,date:'2026-02-11',em:2,ec:2,ei:1,wm:4,wc:4,wi:1,note:''},
+  {id:12,date:'2026-02-12',em:1,ec:1,ei:2,wm:3,wc:2,wi:4,note:'バレンタイン前'},
+  {id:13,date:'2026-02-13',em:2,ec:3,ei:1,wm:5,wc:6,wi:3,note:''},
+  {id:14,date:'2026-02-14',em:1,ec:4,ei:1,wm:2,wc:8,wi:2,note:'バレンタイン'},
+  {id:15,date:'2026-02-15',em:2,ec:2,ei:3,wm:3,wc:4,wi:5,note:''},
+  {id:16,date:'2026-02-16',em:1,ec:1,ei:1,wm:1,wc:2,wi:3,note:''},
+  {id:17,date:'2026-02-17',em:2,ec:1,ei:2,wm:4,wc:3,wi:2,note:''},
+  {id:18,date:'2026-02-18',em:1,ec:0,ei:2,wm:2,wc:1,wi:6,note:''},
+  {id:19,date:'2026-02-19',em:2,ec:1,ei:2,wm:3,wc:2,wi:4,note:''},
+  {id:20,date:'2026-02-20',em:3,ec:2,ei:1,wm:5,wc:3,wi:3,note:''},
+  {id:21,date:'2026-02-21',em:1,ec:1,ei:1,wm:2,wc:2,wi:2,note:''},
+  {id:22,date:'2026-02-22',em:2,ec:0,ei:2,wm:4,wc:1,wi:5,note:''},
+  {id:23,date:'2026-02-23',em:1,ec:2,ei:1,wm:1,wc:3,wi:3,note:''},
+  {id:24,date:'2026-02-24',em:2,ec:1,ei:2,wm:3,wc:2,wi:4,note:''},
+  {id:25,date:'2026-02-25',em:1,ec:1,ei:1,wm:2,wc:4,wi:2,note:'本日'},
+];
+let doughRec=[
+  {id:1,date:'2026-02-01',dm:120,dc:80,note:''},
+  {id:2,date:'2026-02-02',dm:200,dc:150,note:'雨天・製造多め'},
+  {id:3,date:'2026-02-03',dm:90,dc:60,note:''},
+  {id:4,date:'2026-02-04',dm:350,dc:200,note:'製造過多'},
+  {id:5,date:'2026-02-05',dm:100,dc:90,note:''},
+  {id:6,date:'2026-02-06',dm:80,dc:280,note:'チョコ人気低'},
+  {id:7,date:'2026-02-07',dm:130,dc:70,note:''},
+  {id:8,date:'2026-02-08',dm:220,dc:110,note:''},
+  {id:9,date:'2026-02-09',dm:100,dc:120,note:''},
+  {id:10,date:'2026-02-10',dm:60,dc:0,note:''},
+  {id:11,date:'2026-02-11',dm:150,dc:180,note:''},
+  {id:12,date:'2026-02-12',dm:110,dc:90,note:''},
+  {id:13,date:'2026-02-13',dm:180,dc:240,note:''},
+  {id:14,date:'2026-02-14',dm:90,dc:310,note:'バレンタイン'},
+  {id:15,date:'2026-02-15',dm:130,dc:160,note:''},
+  {id:16,date:'2026-02-16',dm:60,dc:80,note:''},
+  {id:17,date:'2026-02-17',dm:170,dc:130,note:''},
+  {id:18,date:'2026-02-18',dm:80,dc:50,note:''},
+  {id:19,date:'2026-02-19',dm:120,dc:100,note:''},
+  {id:20,date:'2026-02-20',dm:200,dc:140,note:''},
+  {id:21,date:'2026-02-21',dm:90,dc:80,note:''},
+  {id:22,date:'2026-02-22',dm:160,dc:60,note:''},
+  {id:23,date:'2026-02-23',dm:50,dc:110,note:''},
+  {id:24,date:'2026-02-24',dm:130,dc:90,note:''},
+  {id:25,date:'2026-02-25',dm:80,dc:150,note:'本日'},
+];
+let nextM=300,nextD=300;
+
+/* ── Mode / Tab ── */
+function setMode(m){
+  document.getElementById('mbtn-input').classList.toggle('on',m==='input');
+  document.getElementById('mbtn-stats').classList.toggle('on',m==='stats');
+  document.getElementById('page-input').classList.toggle('on',m==='input');
+  document.getElementById('page-stats').classList.toggle('on',m==='stats');
+  if(m==='stats')renderAll();
+}
+
+let currentInputTab='mochi';
+function setInputTab(t){
+  currentInputTab=t;
+  document.getElementById('itab-panel-mochi').style.display=t==='mochi'?'block':'none';
+  document.getElementById('itab-panel-dough').style.display=t==='dough'?'block':'none';
+  const mb=document.getElementById('itab-mochi');
+  const db=document.getElementById('itab-dough');
+  mb.style.background=t==='mochi'?'var(--eat)':'var(--bg)';
+  mb.style.color=t==='mochi'?'#fff':'var(--muted)';
+  mb.style.border=t==='mochi'?'none':'1.5px solid var(--border)';
+  db.style.background=t==='dough'?'var(--dough)':'var(--bg)';
+  db.style.color=t==='dough'?'#fff':'var(--muted)';
+  db.style.border=t==='dough'?'none':'1.5px solid var(--border)';
+}
+
+let currentStatsTab='mochi';
+function switchStatsTab(t){
+  currentStatsTab=t;
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('on',['mochi','dough'][i]===t));
+  document.getElementById('stats-mochi').classList.toggle('on',t==='mochi');
+  document.getElementById('stats-dough').classList.toggle('on',t==='dough');
+}
+
+/* ── Stepper helpers ── */
+function step(id,d){
+  const el=document.getElementById(id);
+  const v=Math.max(0,(parseInt(el.value)||0)+d);
+  el.value=v;
+}
+function stepG(id,d){
+  const el=document.getElementById(id);
+  const v=Math.max(0,(parseFloat(el.value)||0)+d);
+  el.value=v;
+}
+function addGram(id,d){
+  const el=document.getElementById(id);
+  el.value=(parseFloat(el.value)||0)+d;
+}
+function setGram(id,v){document.getElementById(id).value=v;}
+
+/* ── Toast ── */
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),1800);
+}
+
+/* ── Add Records ── */
+function addMochi(){
+  const date=document.getElementById('mob-date').value;
+  if(!date){showToast('⚠️ 日付を選んでください');return;}
+  const get=id=>parseInt(document.getElementById(id).value)||0;
+  const em=get('em'),ec=get('ec'),ei=get('ei'),wm=get('wm'),wc=get('wc'),wi=get('wi');
+  if(!em&&!ec&&!ei&&!wm&&!wc&&!wi){showToast('⚠️ 数量を入力してください');return;}
+  const note=document.getElementById('note-mochi').value.trim();
+  const ex=mochiRec.find(r=>r.date===date);
+  if(ex){Object.assign(ex,{em,ec,ei,wm,wc,wi,note});}
+  else{mochiRec.push({id:nextM++,date,em,ec,ei,wm,wc,wi,note});}
+  ['em','ec','ei','wm','wc','wi'].forEach(id=>document.getElementById(id).value=0);
+  document.getElementById('note-mochi').value='';
+  showToast('✅ 記録しました！');
+  renderRecentLog();
+}
+
+function addDough(){
+  const date=document.getElementById('mob-date').value;
+  if(!date){showToast('⚠️ 日付を選んでください');return;}
+  const dm=parseFloat(document.getElementById('dm').value)||0;
+  const dc=parseFloat(document.getElementById('dc').value)||0;
+  if(!dm&&!dc){showToast('⚠️ グラムを入力してください');return;}
+  const note=document.getElementById('note-dough').value.trim();
+  const ex=doughRec.find(r=>r.date===date);
+  if(ex){Object.assign(ex,{dm,dc,note});}
+  else{doughRec.push({id:nextD++,date,dm,dc,note});}
+  document.getElementById('dm').value=0;
+  document.getElementById('dc').value=0;
+  document.getElementById('note-dough').value='';
+  showToast('✅ 記録しました！');
+  renderRecentLog();
+}
+
+function delMochi(id){mochiRec=mochiRec.filter(r=>r.id!==id);renderRecentLog();renderAll();}
+function delDough(id){doughRec=doughRec.filter(r=>r.id!==id);renderRecentLog();renderAll();}
+
+/* ── Recent Log (mobile) ── */
+function renderRecentLog(){
+  const d=document.getElementById('mob-date').value;
+  const yr=d?parseInt(d.split('-')[0]):TODAY.getFullYear();
+  const mo=d?parseInt(d.split('-')[1]):TODAY.getMonth()+1;
+  document.getElementById('mob-recent-month').textContent=`${yr}.${String(mo).padStart(2,'0')}`;
+  const mr=[...mochiRec.filter(r=>{const[y,m]=r.date.split('-').map(Number);return y===yr&&m===mo;})].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,7);
+  const dr=[...doughRec.filter(r=>{const[y,m]=r.date.split('-').map(Number);return y===yr&&m===mo;})].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,7);
+  // merge by date
+  const dates=[...new Set([...mr.map(r=>r.date),...dr.map(r=>r.date)])].sort((a,b)=>b.localeCompare(a)).slice(0,8);
+  if(!dates.length){document.getElementById('mob-recent-list').innerHTML=`<div style="padding:14px;text-align:center;font-size:.78rem;color:var(--muted)">まだデータがありません</div>`;return;}
+  document.getElementById('mob-recent-list').innerHTML=dates.map(date=>{
+    const m=mochiRec.find(r=>r.date===date);
+    const dg=doughRec.find(r=>r.date===date);
+    const[,mm,dd]=date.split('-');
+    let chips='';
+    if(m){
+      const et=m.em+m.ec+m.ei,wt=m.wm+m.wc+m.wi;
+      if(et)chips+=`<span class="mob-log-chip chip-eat">食べた ${et}個</span>`;
+      if(wt)chips+=`<span class="mob-log-chip chip-waste">捨てた ${wt}個</span>`;
+    }
+    if(dg){
+      const tot=dg.dm+dg.dc;
+      chips+=`<span class="mob-log-chip chip-dough">生地 ${tot>=1000?(tot/1000).toFixed(1)+'kg':tot+'g'}</span>`;
+    }
+    const mId=m?m.id:null, dId=dg?dg.id:null;
+    const delBtns=(mId?`<button class="mob-log-del" onclick="delMochi(${mId})" title="餅削除">🗑</button>`:'')+(dId?`<button class="mob-log-del" onclick="delDough(${dId})" title="生地削除">🗑</button>`:'');
+    return`<div class="mob-log-row">
+      <span class="mob-log-date">${parseInt(mm)}/${parseInt(dd)}</span>
+      <div class="mob-log-chips">${chips}</div>
+      ${delBtns}
+    </div>`;
+  }).join('');
+}
+
+/* ── Stats helpers ── */
+function mochiRecs(){return mochiRec.filter(r=>{const[y,m]=r.date.split('-').map(Number);return y===mochiYear&&m===mochiMonth;}).sort((a,b)=>a.date.localeCompare(b.date));}
+function doughRecs(){return doughRec.filter(r=>{const[y,m]=r.date.split('-').map(Number);return y===doughYear&&m===doughMonth;}).sort((a,b)=>a.date.localeCompare(b.date));}
+function mk(id,cfg){if(charts[id])charts[id].destroy();charts[id]=new Chart(document.getElementById(id).getContext('2d'),cfg);}
+function barOpt(){return{responsive:true,maintainAspectRatio:true,plugins:{legend:{position:'bottom',labels:{font:{size:10},padding:8}},tooltip:{mode:'index',intersect:false}},scales:{x:{grid:{display:false},ticks:{font:{size:9},maxRotation:0,autoSkip:true,maxTicksLimit:14}},y:{grid:{color:'#e2ddd430'},ticks:{font:{size:9}},beginAtZero:true}}};}
+function pieOpt(){return{responsive:true,maintainAspectRatio:true,plugins:{legend:{position:'bottom',labels:{font:{size:11},padding:8}},tooltip:{callbacks:{label:ctx=>{const t=ctx.dataset.data.reduce((a,b)=>a+b,0);return` ${ctx.parsed.toLocaleString()} (${t?Math.round(ctx.parsed/t*100):0}%)`;}}}}});}
+
+function setView(v,tab){
+  document.getElementById('vt-chart-'+tab).classList.toggle('on',v==='chart');
+  document.getElementById('vt-table-'+tab).classList.toggle('on',v==='table');
+  document.getElementById('chartSection-'+tab).style.display=v==='chart'?'block':'none';
+  document.getElementById('tableSection-'+tab).style.display=v==='table'?'block':'none';
+}
+
+function changeMonth(d,tab){
+  if(tab==='mochi'){mochiMonth+=d;if(mochiMonth>12){mochiMonth=1;mochiYear++;}if(mochiMonth<1){mochiMonth=12;mochiYear--;}}
+  else{doughMonth+=d;if(doughMonth>12){doughMonth=1;doughYear++;}if(doughMonth<1){doughMonth=12;doughYear--;}}
+  renderAll();
+}
+
+/* ── Render All ── */
+function renderAll(){
+  document.getElementById('monthLabel-mochi').textContent=`${mochiYear}.${String(mochiMonth).padStart(2,'0')}`;
+  document.getElementById('monthLabel-dough').textContent=`${doughYear}.${String(doughMonth).padStart(2,'0')}`;
+  renderMochiKPI();renderMochiTable();renderMochiCharts();
+  renderAlert();
+  renderDoughKPI();renderDoughTable();renderDoughCharts();
+}
+
+/* ── Mochi KPI ── */
+function renderMochiKPI(){
+  const mr=mochiRecs();
+  const s=k=>mr.reduce((a,r)=>a+r[k],0);
+  const em=s('em'),ec=s('ec'),ei=s('ei'),wm=s('wm'),wc=s('wc'),wi=s('wi');
+  const totE=em+ec+ei,totW=wm+wc+wi,total=totE+totW;
+  const wr=total?Math.round(totW/total*100):0;
+  const rc=wr>=50?'#c05030':wr>=30?'#c07820':'#3a7a50';
+  const days=mr.length;
+  const lm=mochiRec.filter(r=>{const[y,mm]=r.date.split('-').map(Number);let ty=mochiYear,tm=mochiMonth-1;if(tm<1){tm=12;ty--;}return y===ty&&mm===tm;});
+  const lmW=lm.reduce((s,r)=>s+r.wm+r.wc+r.wi,0);
+  const diff=lmW?Math.round((totW-lmW)/lmW*100):null;
+  const trend=diff===null?'':diff>0?`<div class="kpi-trend up">▲ ${diff}% vs先月</div>`:`<div class="kpi-trend dn">▼ ${Math.abs(diff)}% vs先月</div>`;
+  const p=(v,t)=>t?Math.round(v/t*100):0;
+  document.getElementById('kpiRoot').innerHTML=`
+  <div class="kpi-block">
+    <div class="kpi-section-label kpi-label-eat">🍽 食べた</div>
+    <div class="kpi-row">
+      <div class="kpi" style="--c:${EAT_COLOR}"><div class="kpi-lbl">月間合計</div><div class="kpi-val">${totE}</div><div class="kpi-sub">個 / ${days}日</div></div>
+      <div class="kpi" style="--c:var(--matcha)"><div class="kpi-lbl">🍵 抹茶</div><div class="kpi-val">${em}</div><div class="kpi-sub">個 (${p(em,totE)}%)</div></div>
+      <div class="kpi" style="--c:var(--choco)"><div class="kpi-lbl">🍫 チョコ</div><div class="kpi-val">${ec}</div><div class="kpi-sub">個 (${p(ec,totE)}%)</div></div>
+      <div class="kpi" style="--c:var(--ichigo)"><div class="kpi-lbl">🍓 いちご</div><div class="kpi-val">${ei}</div><div class="kpi-sub">個 (${p(ei,totE)}%)</div></div>
+    </div>
+  </div>
+  <div class="kpi-block">
+    <div class="kpi-section-label kpi-label-waste">🗑 捨てた</div>
+    <div class="kpi-row">
+      <div class="kpi" style="--c:${WASTE_COLOR}"><div class="kpi-lbl">月間合計</div><div class="kpi-val">${totW}</div><div class="kpi-sub">個 / ${days}日</div>${trend}</div>
+      <div class="kpi" style="--c:var(--matcha)"><div class="kpi-lbl">🍵 抹茶</div><div class="kpi-val">${wm}</div><div class="kpi-sub">個 (${p(wm,totW)}%)</div></div>
+      <div class="kpi" style="--c:var(--choco)"><div class="kpi-lbl">🍫 チョコ</div><div class="kpi-val">${wc}</div><div class="kpi-sub">個 (${p(wc,totW)}%)</div></div>
+      <div class="kpi" style="--c:var(--ichigo)"><div class="kpi-lbl">🍓 いちご</div><div class="kpi-val">${wi}</div><div class="kpi-sub">個 (${p(wi,totW)}%)</div></div>
+    </div>
+  </div>
+  <div class="kpi-block">
+    <div class="kpi-section-label kpi-label-total">📊 総合</div>
+    <div class="kpi-row">
+      <div class="kpi" style="--c:var(--text)"><div class="kpi-lbl">合計ロス数</div><div class="kpi-val">${total}</div><div class="kpi-sub">食べた＋捨てた</div></div>
+      <div class="kpi" style="--c:${rc}"><div class="kpi-lbl">廃棄率</div><div class="kpi-val" style="font-size:1.3rem">${wr}<span style="font-size:.85rem">%</span></div><div class="kpi-sub">捨てた÷合計</div></div>
+      <div class="kpi" style="--c:var(--accent)"><div class="kpi-lbl">廃棄 1日平均</div><div class="kpi-val" style="font-size:1.3rem">${days?(totW/days).toFixed(1):'—'}</div><div class="kpi-sub">個/日</div></div>
+    </div>
+  </div>`;
+}
+
+function renderAlert(){
+  const bad=mochiRecs().filter(r=>r.wm+r.wc+r.wi>=12);
+  const bar=document.getElementById('alertBar');
+  if(bad.length){bar.className='alert-bar show';document.getElementById('alertMsg').textContent='廃棄数が多い日 → '+bad.slice(-2).map(r=>{const[,m,d]=r.date.split('-');return`${parseInt(m)}/${parseInt(d)}（${r.wm+r.wc+r.wi}個）`;}).join(' / ');}
+  else{bar.className='alert-bar';}
+}
+
+function renderMochiTable(){
+  const mr=[...mochiRecs()].reverse();
+  if(!mr.length){document.getElementById('recordBody-mochi').innerHTML=`<tr><td colspan="14" style="text-align:center;padding:24px;color:var(--muted)">データなし</td></tr>`;return;}
+  document.getElementById('recordBody-mochi').innerHTML=mr.map(r=>{
+    const et=r.em+r.ec+r.ei,wt=r.wm+r.wc+r.wi,all=et+wt;
+    const wr=all?Math.round(wt/all*100):0;
+    const rc=wr>=60?'ratio-bad':wr>=40?'ratio-warn':'ratio-good';
+    const[,mm,dd]=r.date.split('-');
+    const cv=n=>n>0?`<b>${n}</b>`:`<span style="color:#ccc">—</span>`;
+    return`<tr>
+      <td style="font-family:var(--mono);font-weight:700">${parseInt(mm)}/${parseInt(dd)}</td>
+      <td class="r" style="color:var(--matcha)">${cv(r.em)}</td><td class="r" style="color:var(--choco)">${cv(r.ec)}</td><td class="r" style="color:var(--ichigo)">${cv(r.ei)}</td>
+      <td class="r" style="color:${EAT_COLOR}">${et}</td>
+      <td class="r" style="color:var(--matcha)">${cv(r.wm)}</td><td class="r" style="color:var(--choco)">${cv(r.wc)}</td><td class="r" style="color:var(--ichigo)">${cv(r.wi)}</td>
+      <td class="r" style="color:${WASTE_COLOR}">${wt}</td>
+      <td class="r" style="font-weight:700">${all}</td>
+      <td><span class="ratio-chip ${rc}">${wr}%</span></td>
+      <td style="font-size:.73rem;color:var(--muted);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.note||''}</td>
+      <td><button class="del-btn" onclick="delMochi(${r.id})">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderMochiCharts(){
+  const mr=mochiRecs();
+  const lbl=mr.map(r=>{const[,m,d]=r.date.split('-');return`${parseInt(m)}/${parseInt(d)}`;});
+  mk('chartEat',{type:'bar',data:{labels:lbl,datasets:[
+    {label:'抹茶',data:mr.map(r=>r.em),backgroundColor:COLORS.matcha+'aa',stack:'e'},
+    {label:'チョコ',data:mr.map(r=>r.ec),backgroundColor:COLORS.choco+'aa',stack:'e'},
+    {label:'いちご',data:mr.map(r=>r.ei),backgroundColor:COLORS.ichigo+'aa',stack:'e'},
+  ]},options:barOpt()});
+  mk('chartWaste',{type:'bar',data:{labels:lbl,datasets:[
+    {label:'抹茶',data:mr.map(r=>r.wm),backgroundColor:COLORS.matcha+'dd',stack:'w'},
+    {label:'チョコ',data:mr.map(r=>r.wc),backgroundColor:COLORS.choco+'dd',stack:'w'},
+    {label:'いちご',data:mr.map(r=>r.wi),backgroundColor:COLORS.ichigo+'dd',stack:'w'},
+  ]},options:barOpt()});
+  const lo=barOpt();lo.plugins.legend={position:'bottom',labels:{font:{size:10},padding:8}};
+  mk('chartCompare',{type:'line',data:{labels:lbl,datasets:[
+    {label:'食べた',data:mr.map(r=>r.em+r.ec+r.ei),borderColor:EAT_COLOR,backgroundColor:EAT_COLOR+'22',fill:true,tension:.3,pointRadius:3,borderWidth:2},
+    {label:'捨てた',data:mr.map(r=>r.wm+r.wc+r.wi),borderColor:WASTE_COLOR,backgroundColor:WASTE_COLOR+'22',fill:true,tension:.3,pointRadius:3,borderWidth:2},
+  ]},options:lo});
+  const p=k=>mr.reduce((s,r)=>s+r[k],0);
+  mk('chartPieEat',{type:'doughnut',data:{labels:['抹茶','チョコ','いちご'],datasets:[{data:[p('em'),p('ec'),p('ei')],backgroundColor:[COLORS.matcha,COLORS.choco,COLORS.ichigo],borderWidth:2,borderColor:'#fff'}]},options:pieOpt()});
+  mk('chartPieWaste',{type:'doughnut',data:{labels:['抹茶','チョコ','いちご'],datasets:[{data:[p('wm'),p('wc'),p('wi')],backgroundColor:[COLORS.matcha,COLORS.choco,COLORS.ichigo],borderWidth:2,borderColor:'#fff'}]},options:pieOpt()});
+}
+
+/* ── Dough KPI ── */
+function renderDoughKPI(){
+  const dr=doughRecs();
+  const totM=dr.reduce((s,r)=>s+r.dm,0),totC=dr.reduce((s,r)=>s+r.dc,0);
+  const total=totM+totC;
+  const days=dr.length;
+  const lm=doughRec.filter(r=>{const[y,mm]=r.date.split('-').map(Number);let ty=doughYear,tm=doughMonth-1;if(tm<1){tm=12;ty--;}return y===ty&&mm===tm;});
+  const lmT=lm.reduce((s,r)=>s+r.dm+r.dc,0);
+  const diff=lmT?Math.round((total-lmT)/lmT*100):null;
+  const trend=diff===null?'':diff>0?`<div class="kpi-trend up">▲ ${diff}% vs先月</div>`:`<div class="kpi-trend dn">▼ ${Math.abs(diff)}% vs先月</div>`;
+  const fmt=v=>v>=1000?(v/1000).toFixed(2)+'kg':v.toFixed(0)+'g';
+  document.getElementById('kpiRoot-dough').innerHTML=`
+  <div class="kpi-block">
+    <div class="kpi-section-label kpi-label-dough">🌾 生地廃棄量（g）</div>
+    <div class="kpi-row">
+      <div class="kpi" style="--c:${DOUGH_COLOR}"><div class="kpi-lbl">月間合計</div><div class="kpi-val" style="font-size:1.2rem">${fmt(total)}</div><div class="kpi-sub">${days}日分</div>${trend}</div>
+      <div class="kpi" style="--c:var(--matcha)"><div class="kpi-lbl">🍵 抹茶生地</div><div class="kpi-val" style="font-size:1.2rem">${fmt(totM)}</div><div class="kpi-sub">${total?Math.round(totM/total*100):0}%</div></div>
+      <div class="kpi" style="--c:var(--choco)"><div class="kpi-lbl">🍫 チョコ生地</div><div class="kpi-val" style="font-size:1.2rem">${fmt(totC)}</div><div class="kpi-sub">${total?Math.round(totC/total*100):0}%</div></div>
+      <div class="kpi" style="--c:var(--accent)"><div class="kpi-lbl">1日平均</div><div class="kpi-val" style="font-size:1.2rem">${days?fmt(total/days):'—'}</div><div class="kpi-sub">/日</div></div>
+    </div>
+  </div>`;
+}
+
+function renderDoughTable(){
+  const dr=[...doughRecs()].reverse();
+  if(!dr.length){document.getElementById('recordBody-dough').innerHTML=`<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted)">データなし</td></tr>`;return;}
+  const maxT=Math.max(...dr.map(r=>r.dm+r.dc),1);
+  const fmt=v=>v>=1000?(v/1000).toFixed(2)+'kg':v.toFixed(0)+'g';
+  document.getElementById('recordBody-dough').innerHTML=dr.map(r=>{
+    const tot=r.dm+r.dc;
+    const mp=Math.round(r.dm/maxT*100),cp=Math.round(r.dc/maxT*100);
+    const[,mm,dd]=r.date.split('-');
+    return`<tr>
+      <td style="font-family:var(--mono);font-weight:700">${parseInt(mm)}/${parseInt(dd)}</td>
+      <td class="r" style="color:var(--matcha)">${r.dm>0?`<b>${fmt(r.dm)}</b>`:'<span style="color:#ccc">—</span>'}</td>
+      <td class="r" style="color:var(--choco)">${r.dc>0?`<b>${fmt(r.dc)}</b>`:'<span style="color:#ccc">—</span>'}</td>
+      <td class="r" style="font-weight:700;color:${DOUGH_COLOR}">${fmt(tot)}</td>
+      <td><div style="display:flex;gap:2px">
+        ${r.dm?`<div style="width:${mp}%;max-width:70px;min-width:2px;height:7px;background:var(--matcha);border-radius:2px"></div>`:''}
+        ${r.dc?`<div style="width:${cp}%;max-width:70px;min-width:2px;height:7px;background:var(--choco);border-radius:2px"></div>`:''}
+      </div></td>
+      <td style="font-size:.73rem;color:var(--muted);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.note||''}</td>
+      <td><button class="del-btn" onclick="delDough(${r.id})">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderDoughCharts(){
+  const dr=doughRecs();
+  const lbl=dr.map(r=>{const[,m,d]=r.date.split('-');return`${parseInt(m)}/${parseInt(d)}`;});
+  const dOpt=()=>{const o=barOpt();o.scales.y.ticks.callback=v=>v>=1000?(v/1000).toFixed(1)+'kg':v+'g';return o;};
+  mk('chartDoughLine',{type:'bar',data:{labels:lbl,datasets:[
+    {label:'🍵 抹茶生地',data:dr.map(r=>r.dm),backgroundColor:COLORS.matcha+'cc',stack:'d'},
+    {label:'🍫 チョコ生地',data:dr.map(r=>r.dc),backgroundColor:COLORS.choco+'cc',stack:'d'},
+  ]},options:dOpt()});
+  const totM=dr.reduce((s,r)=>s+r.dm,0),totC=dr.reduce((s,r)=>s+r.dc,0);
+  mk('chartDoughPie',{type:'doughnut',data:{labels:['抹茶生地','チョコ生地'],datasets:[{data:[totM,totC],backgroundColor:[COLORS.matcha,COLORS.choco],borderWidth:2,borderColor:'#fff'}]},options:pieOpt()});
+}
+
+/* ── Init ── */
+document.getElementById('mob-date').value=TODAY.toISOString().slice(0,10);
+setView('chart','mochi');
+setView('chart','dough');
+renderRecentLog();
+</script>
+</body>
+</html>
